@@ -24,8 +24,8 @@ source.include_patterns = *.py,card_counter.py,strategy.py
 # Versione
 version = 1.0
 
-# Requisiti Python (versioni automatiche per massima compatibilità)
-requirements = python3,kivy==2.2.1
+# Host e target devono usare la stessa versione di Python compatibile con Kivy.
+requirements = hostpython3==3.11.14,python3==3.11.14,kivy==2.2.1
 
 # Orientamento (portrait = verticale, landscape = orizzontale)
 orientation = portrait
