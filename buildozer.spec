@@ -47,6 +47,8 @@ android.api = 33
 android.minapi = 21
 android.ndk = 25b
 android.accept_sdk_license = True
+# Il workflow CI può disabilitare gli aggiornamenti dopo aver preparato l'SDK.
+android.skip_update = False
 
 # Colore del tema
 android.presplash_color = #0f1419

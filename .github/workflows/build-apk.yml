@@ -36,8 +36,30 @@ jobs:
       run: |
         pip install --upgrade buildozer cython==0.29.33
         pip install --upgrade python-for-android
+
+    - name: Prepare stable Android SDK
+      shell: bash
+      run: |
+        # Buildozer usa un SDK separato e cerca sdkmanager in tools/bin.
+        SDK_DIR="$HOME/.buildozer/android/platform/android-sdk"
+        SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+        test -x "$SDKMANAGER"
+        mkdir -p "$SDK_DIR"
+        cp -a "$ANDROID_HOME/cmdline-tools/latest" "$SDK_DIR/tools"
+        # yes può terminare con SIGPIPE quando sdkmanager ha finito di leggere.
+        set +o pipefail
+        yes | "$SDKMANAGER" --sdk_root="$SDK_DIR" --licenses
+        status=${PIPESTATUS[1]}
+        set -o pipefail
+        if [ "$status" -ne 0 ]; then exit "$status"; fi
+        "$SDKMANAGER" --sdk_root="$SDK_DIR" \
+          "platform-tools" "platforms;android-33" "build-tools;35.0.0"
+        test -x "$SDK_DIR/build-tools/35.0.0/aidl"
+        test -f "$SDK_DIR/platforms/android-33/android.jar"
     
     - name: Build APK with Buildozer
+      env:
+        APP_ANDROID_SKIP_UPDATE: 'true'
       run: |
         buildozer -v android debug
     
