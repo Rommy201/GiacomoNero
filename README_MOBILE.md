@@ -1,5 +1,7 @@
 # ♠️ Blackjack Pro - Mobile Edition
 
+> **Nota:** questa guida descrive una versione precedente e contiene informazioni non più aggiornate. Per installazione e utilizzo correnti, consultare [README.md](README.md).
+
 Applicazione professionale di assistenza al Blackjack con conteggio carte (Hi-Lo System), strategia ottimale europea e gestione bankroll.
 
 ## 🎯 Caratteristiche Principali

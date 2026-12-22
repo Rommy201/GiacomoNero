@@ -14,6 +14,7 @@ STRATEGY_TRANSLATIONS = {
         'unknown_action': 'Azione sconosciuta',
         'strategy_modified': '(Strategia modificata per TC={0:.1f})',
         'if_cant_double': 'Se non puoi raddoppiare, chiedi carta',
+        'if_cant_double_stand': 'Se non puoi raddoppiare, stai',
         'if_cant_surrender': 'Se non puoi arrenderti: {0}',
         'if_cant_surrender_default': 'Se non puoi arrenderti, chiedi carta',
         'blackjack_21': 'Hai 21! Blackjack!',
@@ -33,6 +34,7 @@ STRATEGY_TRANSLATIONS = {
         'unknown_action': 'Unknown action',
         'strategy_modified': '(Strategy modified for TC={0:.1f})',
         'if_cant_double': 'If you can\'t double, hit',
+        'if_cant_double_stand': 'If you can\'t double, stand',
         'if_cant_surrender': 'If you can\'t surrender: {0}',
         'if_cant_surrender_default': 'If you can\'t surrender, hit',
         'blackjack_21': 'You have 21! Blackjack!',
@@ -296,7 +298,7 @@ class BlackjackStrategy:
         if is_pair:
             # Determina quale carta nella coppia
             pair_value = player_total // 2
-            if pair_value == 11:  # Coppia di assi
+            if is_soft and player_total == 12:  # Due assi valgono 12, non 22
                 pair_card = 'A'
             elif pair_value >= 10:
                 pair_card = '10'
@@ -324,7 +326,7 @@ class BlackjackStrategy:
         # IMPORTANTE: Se hai più di 2 carte, non puoi raddoppiare
         # (SURRENDER viene gestito dentro _adjust_for_count)
         if num_cards > 2 and action == 'DOUBLE':
-            action = 'HIT'  # Sostituisci DOUBLE con HIT
+            action = 'STAND' if is_soft and player_total >= 18 else 'HIT'
             adjusted = True
         
         # Combina gli adjusted flags
@@ -336,7 +338,7 @@ class BlackjackStrategy:
             insurance_suggestion = self.t('insurance', self.t('take_insurance') + f" (TC={true_count:.1f} >= 3)")
         
         # Genera descrizione
-        description = self._get_action_description(action, player_total, dealer_card, adjusted, true_count, fallback_action)
+        description = self._get_action_description(action, player_total, dealer_card, adjusted, true_count, fallback_action, is_soft)
         
         # Aggiungi suggerimento assicurazione alla descrizione se presente
         if insurance_suggestion:
@@ -549,7 +551,7 @@ class BlackjackStrategy:
         
         return action, adjusted, fallback_action
         
-    def _get_action_description(self, action, player_total, dealer_card, adjusted, true_count, fallback_action=None):
+    def _get_action_description(self, action, player_total, dealer_card, adjusted, true_count, fallback_action=None, is_soft=False):
         """Genera una descrizione dell'azione suggerita"""
         descriptions = {
             'HIT': self.t('hit'),
@@ -567,7 +569,10 @@ class BlackjackStrategy:
         
         # Aggiungi informazioni specifiche
         if action == 'DOUBLE':
-            desc += "\n" + self.t('if_cant_double')
+            if is_soft and player_total >= 18:
+                desc += "\n" + self.t('if_cant_double_stand')
+            else:
+                desc += "\n" + self.t('if_cant_double')
         elif action == 'SURRENDER':
             # Mostra l'azione alternativa se surrender non è disponibile
             if fallback_action:

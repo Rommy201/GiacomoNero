@@ -13,12 +13,14 @@ from kivy.uix.screenmanager import ScreenManager, Screen
 from kivy.clock import Clock
 from kivy.core.window import Window
 from kivy.graphics import Color, Rectangle, RoundedRectangle
+from kivy.metrics import dp
 from kivy.utils import platform
 import json
 import os
 
 from card_counter import CardCounter
 from strategy import BlackjackStrategy
+from validation import deck_count, positive_number
 
 # Imposta dimensione solo su desktop, non su Android
 if platform != 'android':
@@ -35,11 +37,11 @@ TRANSLATIONS = {
         'hand': 'MANO',
         'action': 'AZIONE',
         'hand_num': 'Mano',
-        'deck_cards': 'carte rimaste',
+        'deck_cards': 'carte',
         'decks': 'mazzi',
         'bet_label': 'Puntata €:',
-        'suggested_bet': 'Scommessa suggerita:',
-        'leave_table': 'ESCI (Conteggio troppo basso)',
+        'suggested_bet': 'Consiglio:',
+        'leave_table': 'ESCI',
         'min_bet': 'Minima del tavolo',
         'high_count': 'Conteggio alto',
         
@@ -90,6 +92,11 @@ TRANSLATIONS = {
         'new_shoe': 'Nuovo shoe! Conteggio azzerato',
         'table_settings': 'Tavolo: Bankroll €{0:.2f}, Min €{1:.0f}',
         'invalid_values': 'Valori non validi',
+        'invalid_setup': 'Inserisci 1–8 mazzi interi e importi positivi.',
+        'hand_reset': 'Mano resettata',
+        'enter_cards': 'Inserisci le carte',
+        'confirm_reset': 'Vuoi continuare? I dati modificati non potranno essere recuperati.',
+        'confirm': 'CONFERMA',
         'game_saved': 'Partita salvata!',
         'save_error': 'Errore durante il salvataggio',
         'game_loaded': 'Partita caricata!',
@@ -143,11 +150,11 @@ TRANSLATIONS = {
         'hand': 'HAND',
         'action': 'ACTION',
         'hand_num': 'Hand',
-        'deck_cards': 'cards left',
+        'deck_cards': 'cards',
         'decks': 'decks',
         'bet_label': 'Bet €:',
-        'suggested_bet': 'Suggested bet:',
-        'leave_table': 'LEAVE (Count too low)',
+        'suggested_bet': 'Suggested:',
+        'leave_table': 'LEAVE',
         'min_bet': 'Table minimum',
         'high_count': 'High count',
         
@@ -198,6 +205,11 @@ TRANSLATIONS = {
         'new_shoe': 'New shoe! Count reset',
         'table_settings': 'Table: Bankroll €{0:.2f}, Min €{1:.0f}',
         'invalid_values': 'Invalid values',
+        'invalid_setup': 'Enter 1–8 whole decks and positive amounts.',
+        'hand_reset': 'Hand reset',
+        'enter_cards': 'Enter the cards',
+        'confirm_reset': 'Continue? Changed data cannot be recovered.',
+        'confirm': 'CONFIRM',
         'game_saved': 'Game saved!',
         'save_error': 'Error saving game',
         'game_loaded': 'Game loaded!',
@@ -355,6 +367,17 @@ class BlackjackApp(App):
         btn.bind(pos=update_rect, size=update_rect)
         btn.bind(background_color=update_color)
         return btn
+
+    def add_panel_background(self, widget):
+        """Disegna un pannello coerente con il tema scuro."""
+        with widget.canvas.before:
+            Color(0.10, 0.13, 0.17, 1)
+            background = RoundedRectangle(pos=widget.pos, size=widget.size, radius=[dp(14)])
+        widget.bind(pos=lambda instance, value: setattr(background, 'pos', value),
+                    size=lambda instance, value: setattr(background, 'size', value))
+
+    positive_number = staticmethod(positive_number)
+    deck_count = staticmethod(deck_count)
     
     def build(self):
         # Inizializza il contatore
@@ -380,7 +403,8 @@ class BlackjackApp(App):
         
         # Container principale
         root = FloatLayout()
-        content = BoxLayout(orientation='vertical', padding=20, spacing=12)
+        content = BoxLayout(orientation='vertical', padding=dp(20), spacing=dp(12),
+                    size_hint_y=None, height=dp(700))
         
         # Logo/Icona (placeholder con canvas)
         logo_container = BoxLayout(size_hint_y=0.18)
@@ -456,6 +480,7 @@ class BlackjackApp(App):
         self.welcome_decks_input = TextInput(
             text='6',
             multiline=False,
+            input_type='number',
             font_size='16sp',
             size_hint_x=0.5,
             background_color=(0.146, 0.168, 0.231, 1),
@@ -480,6 +505,7 @@ class BlackjackApp(App):
         self.welcome_bankroll_input = TextInput(
             text='100',
             multiline=False,
+            input_type='number',
             font_size='16sp',
             size_hint_x=0.5,
             background_color=(0.146, 0.168, 0.231, 1),
@@ -504,6 +530,7 @@ class BlackjackApp(App):
         self.welcome_min_bet_input = TextInput(
             text='5',
             multiline=False,
+            input_type='number',
             font_size='16sp',
             size_hint_x=0.5,
             background_color=(0.146, 0.168, 0.231, 1),
@@ -581,13 +608,17 @@ class BlackjackApp(App):
         # Spazio finale
         content.add_widget(Label(size_hint_y=0.08))
         
-        root.add_widget(content)
+        scroll = ScrollView(do_scroll_x=False, bar_width=dp(4))
+        scroll.add_widget(content)
+        root.add_widget(scroll)
         screen.add_widget(root)
         return screen
     
     def change_welcome_language(self, lang):
         """Cambia la lingua nella schermata di benvenuto"""
         if lang != self.language:
+            values = (self.welcome_decks_input.text, self.welcome_bankroll_input.text,
+                      self.welcome_min_bet_input.text)
             self.language = lang
             # Aggiorna colori bottoni
             self.welcome_lang_it_btn.background_color = (0.35, 0.60, 0.50, 1) if lang == 'it' else (0.2, 0.22, 0.25, 1)
@@ -596,18 +627,15 @@ class BlackjackApp(App):
             self.screen_manager.clear_widgets()
             welcome_screen = self.build_welcome_screen()
             self.screen_manager.add_widget(welcome_screen)
+            self.welcome_decks_input.text, self.welcome_bankroll_input.text, self.welcome_min_bet_input.text = values
     
     def start_app_from_welcome(self):
         """Avvia l'app principale dalla welcome screen"""
         try:
             # Leggi valori dagli input
-            decks = float(self.welcome_decks_input.text)
-            bankroll = float(self.welcome_bankroll_input.text)
-            min_bet = float(self.welcome_min_bet_input.text)
-            
-            # Valida i valori
-            if decks <= 0 or bankroll <= 0 or min_bet <= 0:
-                return
+            decks = self.deck_count(self.welcome_decks_input.text)
+            bankroll = self.positive_number(self.welcome_bankroll_input.text)
+            min_bet = self.positive_number(self.welcome_min_bet_input.text)
             
             # Salva solo la lingua
             self.save_language(self.language)
@@ -615,8 +643,7 @@ class BlackjackApp(App):
             # Configura il card counter
             self.card_counter.set_bankroll(bankroll)
             self.card_counter.set_table_minimum(min_bet)
-            self.card_counter.decks_remaining = decks
-            self.card_counter.total_decks = decks
+            self.card_counter.set_decks(decks)
             self.strategy = BlackjackStrategy(self.language)
             
             # Rimuovi la welcome screen e aggiungi la main screen
@@ -625,7 +652,7 @@ class BlackjackApp(App):
             self.screen_manager.add_widget(main_screen)
             
         except ValueError:
-            pass  # Valori non validi
+            self.show_error(self.t('invalid_setup'))
     
     def build_main_screen(self):
         """Costruisce la schermata principale del gioco"""
@@ -653,9 +680,10 @@ class BlackjackApp(App):
         # === HEADER FISSO CON BOTTONE SETUP ===
         header = BoxLayout(
             orientation='horizontal',
-            size_hint_y=0.05,
-            padding=[10, 6],
-            spacing=5
+            size_hint_y=None,
+            height=dp(60),
+            padding=[dp(16), dp(8)],
+            spacing=dp(8)
         )
         with header.canvas.before:
             Color(0.102, 0.122, 0.180, 1)  # #1a1f2e
@@ -664,7 +692,7 @@ class BlackjackApp(App):
                     size=lambda i, v: setattr(self.header_bg, 'size', i.size))
         
         title = Label(
-            text='[b]BLACKJACK PRO[/b]',
+            text='[b]GIACOMO NERO[/b]',
             markup=True,
             color=(1, 1, 1, 1),
             font_size='19sp',
@@ -688,15 +716,19 @@ class BlackjackApp(App):
         content.add_widget(header)
         
         # Layout principale con altezze flessibili per adattarsi a schermi diversi
-        main_layout = BoxLayout(orientation='vertical', padding=0, spacing=6)
+        main_layout = BoxLayout(orientation='vertical', padding=dp(12), spacing=dp(10),
+                    size_hint_y=None)
+        main_layout.bind(minimum_height=main_layout.setter('height'))
         
         # === CONTATORI E BANKROLL (2 colonne) ===
         count_section = BoxLayout(
             orientation='vertical',
-            size_hint_y=0.11,
-            padding=[10, 8],
-            spacing=6
+            size_hint_y=None,
+            height=dp(138),
+            padding=[dp(12), dp(10)],
+            spacing=dp(6)
         )
+        self.add_panel_background(count_section)
         
         # Prima riga: Contatori compatti
         counters_row = BoxLayout(orientation='horizontal', size_hint_y=0.35, spacing=6)
@@ -774,7 +806,7 @@ class BlackjackApp(App):
             text='Sugg: [b]€10[/b]',
             markup=True,
             color=(0.75, 0.65, 0.50, 1),
-            font_size='11sp',
+            font_size='12sp',
             halign='right',
             valign='middle',
             size_hint_x=0.5
@@ -820,10 +852,12 @@ class BlackjackApp(App):
         # === CARTE + BOTTONI MODALITÀ ===
         cards_section = BoxLayout(
             orientation='horizontal',
-            size_hint_y=0.24,
-            padding=[10, 8],
-            spacing=10
+            size_hint_y=None,
+            height=dp(250),
+            padding=[dp(10), dp(10)],
+            spacing=dp(10)
         )
+        self.add_panel_background(cards_section)
         
         # Bottoni modalità + Cancella (verticale, sinistra)
         mode_buttons = BoxLayout(orientation='vertical', size_hint_x=0.24, spacing=5)
@@ -905,8 +939,10 @@ class BlackjackApp(App):
         ]
         
         for card, color in card_data:
+            count_value = '+1' if card in ('2', '3', '4', '5', '6') else ('0' if card in ('7', '8', '9') else '-1')
             btn = Button(
-                text=card,
+                text=f'[b]{card}[/b]\n[size=11sp]{count_value}[/size]',
+                markup=True,
                 background_color=color,
                 background_normal='',
                 color=(1, 1, 1, 1),
@@ -924,16 +960,17 @@ class BlackjackApp(App):
         # === MANO + AZIONE (2 colonne) ===
         game_info = BoxLayout(
             orientation='horizontal',
-            size_hint_y=0.18,
-            padding=[10, 8],
-            spacing=10
+            size_hint_y=None,
+            height=dp(220),
+            padding=[0, 0],
+            spacing=dp(10)
         )
         
         # MANO (sinistra)
         hand_box = BoxLayout(orientation='vertical', size_hint_x=0.5, padding=[5, 3], spacing=2)
         with hand_box.canvas.before:
             Color(0.118, 0.141, 0.184, 1)  # Leggermente più scuro
-            self.hand_bg = Rectangle(pos=hand_box.pos, size=hand_box.size)
+            self.hand_bg = RoundedRectangle(pos=hand_box.pos, size=hand_box.size, radius=[dp(14)])
         hand_box.bind(pos=lambda i, v: setattr(self.hand_bg, 'pos', i.pos),
                      size=lambda i, v: setattr(self.hand_bg, 'size', i.size))
         
@@ -1051,7 +1088,7 @@ class BlackjackApp(App):
         action_box = BoxLayout(orientation='vertical', size_hint_x=0.5, padding=[5, 3], spacing=2)
         with action_box.canvas.before:
             Color(0.118, 0.141, 0.184, 1)
-            self.action_bg = Rectangle(pos=action_box.pos, size=action_box.size)
+            self.action_bg = RoundedRectangle(pos=action_box.pos, size=action_box.size, radius=[dp(14)])
         action_box.bind(pos=lambda i, v: setattr(self.action_bg, 'pos', i.pos),
                        size=lambda i, v: setattr(self.action_bg, 'size', i.size))
         
@@ -1087,13 +1124,15 @@ class BlackjackApp(App):
         # === RISULTATI CON INPUT SCOMMESSA ===
         results_section = BoxLayout(
             orientation='vertical',
-            size_hint_y=0.27,
-            padding=[10, 12, 10, 10],
-            spacing=8
+            size_hint_y=None,
+            height=dp(270),
+            padding=[dp(10), dp(10)],
+            spacing=dp(8)
         )
+        self.add_panel_background(results_section)
         
         # Input scommessa con controlli rapidi
-        bet_input_box = BoxLayout(orientation='horizontal', size_hint_y=0.18, spacing=3, padding=[0, 0])
+        bet_input_box = BoxLayout(orientation='horizontal', size_hint_y=0.30, spacing=dp(4), padding=[0, 0])
         
         self.bet_label = Label(
             text='Puntata €:',
@@ -1108,8 +1147,9 @@ class BlackjackApp(App):
         
         initial_bet = self.card_counter.get_bet_multiplier()['bet_amount']
         self.bet_input = TextInput(
-            text=f'{initial_bet:.0f}',
+            text=f'{initial_bet:.2f}',
             multiline=False,
+            input_type='number',
             font_size='13sp',
             size_hint_x=0.20,
             background_color=(0.146, 0.168, 0.231, 1),
@@ -1319,14 +1359,13 @@ class BlackjackApp(App):
         results_section.add_widget(row3)
         main_layout.add_widget(results_section)
         
-        # Aggiungi main_layout direttamente al content
-        content.add_widget(main_layout)
+        # Le dimensioni minime rimangono leggibili anche sugli schermi più piccoli.
+        scroll = ScrollView(do_scroll_x=False, bar_width=dp(4))
+        scroll.add_widget(main_layout)
+        content.add_widget(scroll)
         
         # Aggiungi content al root FloatLayout
         root.add_widget(content)
-        
-        # Salva riferimento al root per i toast
-        self.root = root
         
         # Inizializza gli input del setup (creati nel popup)
         self.decks_input = None
@@ -1334,6 +1373,7 @@ class BlackjackApp(App):
         self.min_bet_input = None
         
         # Aggiorna display per sincronizzare tutto con i valori corretti
+        self.update_ui_texts()
         self.update_display()
         
         screen.add_widget(root)
@@ -1358,7 +1398,9 @@ class BlackjackApp(App):
             self.toast_widget = ToastWidget(message)
             root.add_widget(self.toast_widget)
             
-            Clock.schedule_once(lambda dt: self._remove_toast(root), 2)
+            if hasattr(self, '_toast_event'):
+                self._toast_event.cancel()
+            self._toast_event = Clock.schedule_once(lambda dt: self._remove_toast(root), 2)
         except:
             pass
     
@@ -1375,6 +1417,7 @@ class BlackjackApp(App):
         """Cambia la lingua dell'interfaccia"""
         if lang != self.language:
             self.language = lang
+            self.save_language(lang)
             # Aggiorna anche la lingua della strategia
             self.strategy.language = lang
             # Aggiorna i colori dei bottoni lingua
@@ -1428,7 +1471,8 @@ class BlackjackApp(App):
     def open_setup(self):
         """Apre il popup di setup"""
         # Contenuto del popup
-        content = BoxLayout(orientation='vertical', padding=10, spacing=8)
+        content = BoxLayout(orientation='vertical', padding=dp(10), spacing=dp(8),
+                    size_hint_y=None, height=dp(680))
         
         # Titolo
         title = Label(
@@ -1451,6 +1495,7 @@ class BlackjackApp(App):
         self.decks_input = TextInput(
             text=f'{self.card_counter.decks_remaining:.1f}' if hasattr(self.card_counter, 'decks_remaining') else '6',
             multiline=False,
+            input_type='number',
             font_size='13sp',
             size_hint_x=0.55,
             background_color=(0.146, 0.168, 0.231, 1),
@@ -1473,6 +1518,7 @@ class BlackjackApp(App):
         self.bankroll_input = TextInput(
             text=f'{initial_bankroll:.2f}',
             multiline=False,
+            input_type='number',
             font_size='13sp',
             size_hint_x=0.55,
             background_color=(0.146, 0.168, 0.231, 1),
@@ -1493,8 +1539,9 @@ class BlackjackApp(App):
         )
         table_minimum = getattr(self.card_counter, 'table_minimum', 5)
         self.min_bet_input = TextInput(
-            text=f'{table_minimum:.0f}',
+            text=f'{table_minimum:.2f}',
             multiline=False,
+            input_type='number',
             font_size='13sp',
             size_hint_x=0.55,
             background_color=(0.146, 0.168, 0.231, 1),
@@ -1562,7 +1609,7 @@ class BlackjackApp(App):
             bold=True,
             size_hint_y=0.10
         )
-        new_shoe_btn.bind(on_press=lambda x: self.new_shoe())
+        new_shoe_btn.bind(on_press=lambda x: self.confirm_action(self.new_shoe))
         self.make_rounded_button(new_shoe_btn, radius=10)
         content.add_widget(new_shoe_btn)
         
@@ -1579,7 +1626,7 @@ class BlackjackApp(App):
             bold=True,
             size_hint_y=0.10
         )
-        set_table_btn.bind(on_press=lambda x: self.set_table_settings())
+        set_table_btn.bind(on_press=lambda x: self.confirm_action(self.set_table_settings))
         self.make_rounded_button(set_table_btn, radius=10)
         content.add_widget(set_table_btn)
         
@@ -1596,7 +1643,7 @@ class BlackjackApp(App):
             bold=True,
             size_hint_y=0.10
         )
-        reset_hand_btn.bind(on_press=lambda x: self.reset_current_hand())
+        reset_hand_btn.bind(on_press=lambda x: self.confirm_action(self.reset_current_hand))
         self.make_rounded_button(reset_hand_btn, radius=10)
         content.add_widget(reset_hand_btn)
         
@@ -1613,7 +1660,7 @@ class BlackjackApp(App):
             bold=True,
             size_hint_y=0.10
         )
-        reset_all_btn.bind(on_press=lambda x: self.reset_all())
+        reset_all_btn.bind(on_press=lambda x: self.confirm_action(self.reset_all))
         self.make_rounded_button(reset_all_btn, radius=10)
         content.add_widget(reset_all_btn)
         
@@ -1634,10 +1681,12 @@ class BlackjackApp(App):
 
         
         # Crea popup
+        scroll = ScrollView(do_scroll_x=False, bar_width=dp(4))
+        scroll.add_widget(content)
         popup = Popup(
             title='',
-            content=content,
-            size_hint=(0.9, 0.6),
+            content=scroll,
+            size_hint=(0.9, 0.9),
             background_color=(0.059, 0.078, 0.098, 1),
             separator_color=(0.45, 0.65, 0.70, 1)
         )
@@ -1648,6 +1697,34 @@ class BlackjackApp(App):
         close_btn.bind(on_press=popup.dismiss)
         content.add_widget(close_btn)
         
+        popup.open()
+
+    def show_error(self, message):
+        """Mostra gli errori anche quando è aperto il pannello impostazioni."""
+        label = Label(text=message, halign='center', valign='middle')
+        label.bind(size=label.setter('text_size'))
+        popup = Popup(title=self.t('invalid_values'), content=label,
+                      size_hint=(0.85, None), height=dp(180))
+        popup.open()
+
+    def confirm_action(self, action):
+        content = BoxLayout(orientation='vertical', padding=dp(12), spacing=dp(12))
+        message = Label(text=self.t('confirm_reset'), halign='center', valign='middle')
+        message.bind(size=message.setter('text_size'))
+        content.add_widget(message)
+        buttons = BoxLayout(size_hint_y=None, height=dp(48), spacing=dp(8))
+        cancel = Button(text=self.t('cancel'))
+        confirm = Button(text=self.t('confirm'))
+        buttons.add_widget(cancel)
+        buttons.add_widget(confirm)
+        content.add_widget(buttons)
+        popup = Popup(title=self.t('setup_title'), content=content,
+                      size_hint=(0.9, None), height=dp(230))
+        cancel.bind(on_release=popup.dismiss)
+        def apply_action(*args):
+            popup.dismiss()
+            action()
+        confirm.bind(on_release=apply_action)
         popup.open()
     
     def set_mode(self, mode):
@@ -1869,7 +1946,7 @@ class BlackjackApp(App):
             
             self.strategy_label.text = action_text
         else:
-            self.strategy_label.text = "Inserisci carte"
+            self.strategy_label.text = self.t('enter_cards')
         
         # Bankroll e statistiche
         bankroll = getattr(self.card_counter, 'current_bankroll', getattr(self.card_counter, 'bankroll', 100))
@@ -1915,10 +1992,10 @@ class BlackjackApp(App):
             sugg_text = f"{sugg_text}{self.t('leave_table')}"
             sugg_color = (0.90, 0.24, 0.24, 1)  # rosso
         elif bet_info['action'] == 'MIN_BET':
-            sugg_text = f"{sugg_text}[b]€{suggested:.0f} ({self.t('min_bet')})[/b]"
+            sugg_text = f"{sugg_text}[b]€{suggested:.2f}[/b]"
             sugg_color = (0.96, 0.68, 0.35, 1)  # arancione
         else:  # BET
-            sugg_text = f"{sugg_text}[b]€{suggested:.0f} ({self.t('high_count')})[/b]"
+            sugg_text = f"{sugg_text}[b]€{suggested:.2f}[/b]"
             sugg_color = (0.93, 0.79, 0.29, 1)  # oro
         
         self.suggested_bet_label.text = sugg_text
@@ -1927,7 +2004,7 @@ class BlackjackApp(App):
         # Aggiorna bet input solo all'inizio mano (nessuna mano in gioco)
         all_hands_empty = all(len(hand) == 0 for hand in self.player_hands)
         if all_hands_empty and not self.dealer_cards and not self.table_cards:
-            self.bet_input.text = f"{suggested:.0f}"
+            self.bet_input.text = f"{suggested:.2f}"
         
         # Mostra/nascondi bottone split
         if len(current_hand) == 2 and len(self.player_hands) < self.max_hands:
@@ -1962,7 +2039,7 @@ class BlackjackApp(App):
     def adjust_bet_value(self, amount):
         """Aggiunge o toglie un valore alla scommessa in base alla modalità selezionata (+/-)"""
         try:
-            current = float(self.bet_input.text.strip())
+            current = self.positive_number(self.bet_input.text)
             
             # Controlla quale modalità è selezionata
             if self.bet_mode_plus.state == 'down':
@@ -1974,15 +2051,15 @@ class BlackjackApp(App):
             
             # Minimo 1€
             new_bet = max(1, new_bet)
-            self.bet_input.text = f"{new_bet:.0f}"
-        except:
-            pass
+            self.bet_input.text = f"{new_bet:.2f}"
+        except ValueError:
+            self.show_toast(self.t('invalid_bet'))
     
     def record_result(self, result):
         """Registra risultato della mano corrente"""
         try:
-            bet = float(self.bet_input.text.strip())
-        except:
+            bet = self.positive_number(self.bet_input.text)
+        except ValueError:
             self.show_toast(self.t('invalid_bet'))
             return
         
@@ -2016,7 +2093,6 @@ class BlackjackApp(App):
         elif result == 'surrender':
             self.card_counter.record_hand_result('loss', bet * 0.5)
             toast_msg = self.t('hand_surrender', self.current_hand_index + 1, bet * 0.5)
-            toast_msg = f"Mano {self.current_hand_index + 1} arresa. -€{bet * 0.5:.0f}"
         
         # Salva il risultato
         if len(self.hand_results) == 0:
@@ -2073,8 +2149,8 @@ class BlackjackApp(App):
     def record_insurance_loss(self):
         """Registra la perdita dell'assicurazione (metà della puntata)"""
         try:
-            bet = float(self.bet_input.text.strip())
-        except:
+            bet = self.positive_number(self.bet_input.text)
+        except ValueError:
             self.show_toast(self.t('invalid_bet'))
             return
         
@@ -2119,50 +2195,41 @@ class BlackjackApp(App):
                 self.show_toast(self.t('no_cards_dealer'))
                 return
         elif self.mode == 'mio':
-            # Cancella dall'ultima mano che contiene carte
-            for i in range(len(self.player_hands) - 1, -1, -1):
-                if self.player_hands[i]:
-                    card_to_remove = self.player_hands[i].pop()
-                    section_name = f"MIO (Mano {i+1})"
-                    
-                    # Rimuovi la mano se è vuota e non è la prima
-                    if not self.player_hands[i] and len(self.player_hands) > 1:
-                        self.player_hands.pop(i)
-                        # Aggiusta l'indice se necessario
-                        if self.current_hand_index >= len(self.player_hands):
-                            self.current_hand_index = len(self.player_hands) - 1
-                        # Nascondi bottoni navigazione se rimane solo una mano
-                        if len(self.player_hands) == 1:
-                            self.prev_hand_btn.opacity = 0
-                            self.prev_hand_btn.disabled = True
-                            self.next_hand_btn.opacity = 0
-                            self.next_hand_btn.disabled = True
-                    break
-            
-            if card_to_remove is None:
-                self.show_toast("Nessuna carta nelle tue mani")
+            i = self.current_hand_index
+            if self.hand_results and self.hand_results[i] is not None:
+                self.show_toast(self.t('hand_already_registered', i + 1))
                 return
+            if not self.player_hands[i]:
+                self.show_toast(self.t('no_cards_player'))
+                return
+            card_to_remove = self.player_hands[i].pop()
+            section_name = f"{self.t('player')} ({self.t('hand_num')} {i + 1})"
+            if not self.player_hands[i] and len(self.player_hands) > 1:
+                self.player_hands.pop(i)
+                if self.hand_results:
+                    self.hand_results.pop(i)
+                self.current_hand_index = min(i, len(self.player_hands) - 1)
         else:  # tavolo
             if self.table_cards:
                 card_to_remove = self.table_cards.pop()
                 section_name = "TAVOLO"
             else:
-                self.show_toast("Nessuna carta nel TAVOLO")
+                self.show_toast(self.t('no_cards_table'))
                 return
         
         # Rimuovi dal contatore
         if card_to_remove:
             self.card_counter.remove_card(card_to_remove)
             self.update_display()
-            self.show_toast(f"Cancellato {card_to_remove} da {section_name}")
+            self.show_toast(self.t('card_deleted', card_to_remove, section_name))
     
     def set_table_settings(self):
         """Imposta bankroll e minima tavolo (cambio tavolo)"""
         try:
-            bankroll = float(self.bankroll_input.text) if self.bankroll_input else 100
-            min_bet = float(self.min_bet_input.text) if self.min_bet_input else 5
-        except:
-            self.show_toast("Valori non validi")
+            bankroll = self.positive_number(self.bankroll_input.text) if self.bankroll_input else 100
+            min_bet = self.positive_number(self.min_bet_input.text) if self.min_bet_input else 5
+        except ValueError:
+            self.show_error(self.t('invalid_setup'))
             return
         
         self.card_counter.set_bankroll(bankroll)
@@ -2196,9 +2263,9 @@ class BlackjackApp(App):
     def new_shoe(self):
         """Nuova shoe (resetta solo il conteggio, mantiene bankroll)"""
         try:
-            decks = float(self.decks_input.text) if self.decks_input else 6
-        except:
-            self.show_toast(self.t('invalid_deck_number'))
+            decks = self.deck_count(self.decks_input.text) if self.decks_input else 6
+        except ValueError:
+            self.show_error(self.t('invalid_setup'))
             return
         
         # Salva i valori da mantenere
@@ -2256,11 +2323,11 @@ class BlackjackApp(App):
     def reset_all(self):
         """Reset completo (tutto da zero)"""
         try:
-            bankroll = float(self.bankroll_input.text) if self.bankroll_input else 100
-            decks = float(self.decks_input.text) if self.decks_input else 6
-            min_bet = float(self.min_bet_input.text) if self.min_bet_input else 5
-        except:
-            self.show_toast(self.t('invalid_values'))
+            bankroll = self.positive_number(self.bankroll_input.text) if self.bankroll_input else 100
+            decks = self.deck_count(self.decks_input.text) if self.decks_input else 6
+            min_bet = self.positive_number(self.min_bet_input.text) if self.min_bet_input else 5
+        except ValueError:
+            self.show_error(self.t('invalid_setup'))
             return
         
         # Reset completo
@@ -2311,6 +2378,7 @@ class BlackjackApp(App):
         self.dealer_cards = []
         self.player_hands = [[]]
         self.table_cards = []
+        self.hand_results = []
         
         # Reset navigazione split
         self.current_hand_index = 0
@@ -2325,7 +2393,7 @@ class BlackjackApp(App):
             self.activate_split_btn.disabled = True
         
         self.update_display()
-        self.show_toast("Mano resettata")
+        self.show_toast(self.t('hand_reset'))
         
         # Chiudi popup setup
         if hasattr(self, 'setup_popup'):

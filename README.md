@@ -1,145 +1,47 @@
-# 🃏 Blackjack Assistant
+# Giacomo Nero
 
-Applicazione Python con interfaccia grafica per supportare il gioco del Blackjack con card counting e suggerimenti strategici in tempo reale.
+Applicazione Kivy per esercitarsi con il Blackjack, il conteggio Hi-Lo e la gestione di una sessione simulata. L'interfaccia è pensata per smartphone in verticale e funziona anche su desktop.
 
-## 📋 Funzionalità
+## Avvio su desktop
 
-- **Card Counting** con sistema Hi-Lo
-- **Running Count** e **True Count** in tempo reale
-- **Suggerimenti strategici** basati sulla strategia di base ottimale
-- **Aggiustamenti dinamici** della strategia in base al conteggio carte
-- **Interfaccia grafica** intuitiva e facile da usare
-- **Supporto multi-mazzo** (1-8 mazzi)
+Con un'installazione di Python compatibile con Kivy 2.2.1, creare un ambiente virtuale:
 
-## 🚀 Come Usare
-
-### Installazione
-
-1. Assicurati di avere Python 3.7 o superiore installato
-2. Tkinter è incluso nella maggior parte delle installazioni Python
-
-```bash
-python --version  # Verifica versione Python
+```shell
+python -m venv .venv
 ```
 
-### Avvio
+Attivare l'ambiente secondo il sistema operativo, quindi:
 
-```bash
+```shell
+python -m pip install -r requirements.txt
 python main.py
 ```
 
-## 📖 Guida all'Uso
+All'avvio scegliere lingua, numero di mazzi intero da 1 a 8, bankroll e puntata minima. Le schermate principali scorrono verticalmente quando non c'è spazio sufficiente.
 
-### Setup Iniziale
+## Utilizzo
 
-1. **Imposta i mazzi**: Specifica quanti mazzi sono in gioco (tipicamente 6 o 8 nei casinò)
-2. Il conteggio parte da 0
+- Selezionare **Banco**, **Io** o **Tavolo** prima di inserire una carta; **Cancella** rimuove l'ultima carta della sezione selezionata.
+- La schermata mostra conteggi, mano corrente, suggerimento e riepilogo della sessione.
+- Registrare il risultato per aggiornare il bankroll; con più mani usare le frecce per navigare tra gli split.
+- In **Setup** è possibile iniziare un nuovo shoe o resettare i dati, previa conferma.
 
-### Durante il Gioco
+La preferenza di lingua viene salvata; **la sessione e il bankroll non vengono salvati automaticamente**.
 
-1. **Carta del Banco**: Seleziona e imposta la carta scoperta del dealer
-2. **Le tue carte**: Aggiungi le tue carte una alla volta
-3. **Altre carte al tavolo**: Se vedi carte di altri giocatori, aggiungile al conteggio con "Aggiungi Altra Carta"
-4. **Leggi il suggerimento**: L'app ti dirà cosa fare (Hit, Stand, Double, Split)
+## Test
 
-### Azioni
+I test della logica non richiedono Kivy:
 
-- **👊 HIT**: Chiedi un'altra carta
-- **✋ STAND**: Mantieni la mano attuale
-- **💰 DOUBLE**: Raddoppia la puntata (ricevi una sola carta)
-- **✂️ SPLIT**: Dividi una coppia in due mani
-- **🏳️ SURRENDER**: Arrenditi (recuperi metà puntata)
-
-### Card Counting
-
-#### Sistema Hi-Lo
-
-- **Carte basse (2-6)**: +1
-- **Carte neutre (7-9)**: 0
-- **Carte alte (10-K, A)**: -1
-
-#### Running Count vs True Count
-
-- **Running Count**: Somma di tutte le carte viste
-- **True Count**: Running Count diviso per i mazzi rimanenti stimati
-- **Importanza**: Il True Count è più accurato per decisioni strategiche
-
-#### Interpretazione
-
-- **TC > +2**: Situazione favorevole (più carte alte nel mazzo)
-- **TC = 0**: Situazione neutra
-- **TC < -2**: Situazione sfavorevole (più carte basse nel mazzo)
-
-### Nuova Mano
-
-Clicca "Nuova Mano" per resettare la mano corrente mantenendo il conteggio
-
-### Reset Conteggio
-
-Usa "Reset Conteggio" quando:
-- Inizia un nuovo shoe
-- Il mazzo viene mescolato
-- Vuoi ricominciare da zero
-
-## 🎯 Strategia
-
-L'applicazione implementa:
-
-1. **Strategia di Base Ottimale** del Blackjack
-2. **Gestione Mani Soft** (con Asso contato come 11)
-3. **Strategia per Coppie** (quando splittare)
-4. **Aggiustamenti per True Count** (deviazioni dalla strategia base)
-
-### Modifiche per Card Counting
-
-Con True Count alto (≥ +2):
-- Più aggressivo nel raddoppiare
-- Più disposto ad assicurarsi
-- Modifica alcune decisioni limite
-
-Con True Count basso (≤ -2):
-- Più conservativo
-- Evita di raddoppiare in situazioni borderline
-
-## 📊 Struttura del Progetto
-
-```
-GiacomoNero/
-├── main.py           # Interfaccia grafica principale
-├── card_counter.py   # Logica card counting (Hi-Lo)
-├── strategy.py       # Tabelle strategia base
-├── requirements.txt  # Dipendenze
-└── README.md         # Questa guida
+```shell
+python -m unittest discover -s tests -v
 ```
 
-## ⚠️ Note Legali
+Coprono casi di conteggio, risultati, coppia di assi e alternative al raddoppio. Non sostituiscono la verifica delle regole del tavolo o i test dell'interfaccia su dispositivo.
 
-Questa applicazione è **solo per scopo educativo e di pratica**.
+## Android
 
-- Il card counting è legale ma i casinò possono rifiutare il servizio
-- L'uso di dispositivi elettronici ai tavoli è **illegale** in molte giurisdizioni
-- Usa questa app **solo per studio** o gioco privato
+La configurazione Buildozer è in `buildozer.spec`. La compilazione Android richiede un ambiente Buildozer compatibile, normalmente Linux o WSL, con SDK e NDK Android. Le versioni e i percorsi della configurazione potrebbero richiedere aggiornamenti per la propria installazione.
 
-## 🔮 Sviluppi Futuri
+## Avvertenze
 
-Possibili miglioramenti:
-
-- [ ] Statistiche delle mani giocate
-- [ ] Grafico del conteggio nel tempo
-- [ ] Supporto per varianti del Blackjack
-- [ ] Modalità allenamento con quiz
-- [ ] Export delle sessioni in CSV
-- [ ] Versione mobile (Kivy o web app)
-- [ ] Suggerimenti per la dimensione delle puntate
-
-## 📝 Licenza
-
-Progetto personale - Uso educativo
-
-## 🤝 Contributi
-
-Suggerimenti e miglioramenti sono benvenuti!
-
----
-
-**Buona fortuna ai tavoli! 🎰**
+Progetto personale a scopo educativo: i suggerimenti dipendono dalle regole implementate e non garantiscono vincite. Le regole di Blackjack variano a seconda del tavolo. L'uso di dispositivi elettronici durante il gioco può essere vietato dal regolamento del locale o dalla legge applicabile.
