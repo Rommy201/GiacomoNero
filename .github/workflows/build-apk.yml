@@ -7,7 +7,8 @@ on:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    # Python 3.9 non è disponibile per Ubuntu 26.04, attualmente ubuntu-latest.
+    runs-on: ubuntu-24.04
     
     steps:
     - name: Checkout repository
@@ -29,7 +30,7 @@ jobs:
         sudo apt-get update
         sudo apt-get install -y build-essential libssl-dev libffi-dev python3-dev \
           git zip unzip openjdk-17-jdk autoconf libtool pkg-config zlib1g-dev \
-          libncurses5-dev libncursesw5-dev cmake ccache libltdl-dev ant
+          libncurses-dev cmake ccache libltdl-dev ant
     
     - name: Install Buildozer
       run: |
