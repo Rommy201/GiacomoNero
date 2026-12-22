@@ -61,6 +61,8 @@ jobs:
       env:
         APP_ANDROID_SKIP_UPDATE: 'true'
       run: |
+        printf 'pip==24.0\n' > "$RUNNER_TEMP/p4a-constraints.txt"
+        export PIP_CONSTRAINT="$RUNNER_TEMP/p4a-constraints.txt"
         buildozer -v android debug
     
     - name: Upload APK artifact
